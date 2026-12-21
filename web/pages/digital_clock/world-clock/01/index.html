@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Clock</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar for timezone list */
+        .tz-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .tz-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .tz-scroll::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 9999px;
+        }
+        /* Subtle fade-in for dropdown and modals */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.15s ease-out forwards;
+        }
+        /* Drag-and-drop visual states */
+        .clock-row-dragging {
+            opacity: 0.45;
+            background-color: #f5f3ff;
+            border-radius: 12px;
+        }
+        .clock-row-drag-over-top {
+            box-shadow: 0 -2px 0 0 #7c3aed;
+        }
+        .clock-row-drag-over-bottom {
+            box-shadow: 0 2px 0 0 #7c3aed;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 md:p-8 text-[#0f172a]">
+
+    <!-- Main Responsive Container -->
+    <main class="w-full max-w-[440px] sm:max-w-[460px] flex flex-col items-center">
+
+        <!-- World Clock Card -->
+        <div class="w-full bg-white rounded-[24px] border border-[#e5e7eb] shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-visible relative">
+
+            <!-- Top Right Three-Dots Menu Area -->
+            <div class="absolute top-3 right-4 sm:right-5 z-20">
+                <button id="menuBtn" type="button" title="Options"
+                    class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-[#0f172a] transition-colors focus:outline-none">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <circle cx="5" cy="12" r="2"></circle>
+                        <circle cx="12" cy="12" r="2"></circle>
+                        <circle cx="19" cy="12" r="2"></circle>
+                    </svg>
+                </button>
+
+                <!-- Dropdown Menu -->
+                <div id="dropdownMenu"
+                    class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-2xl border border-[#e5e7eb] shadow-xl py-1.5 z-30 animate-fade-in">
+                    <button id="menuAddTime" type="button"
+                        class="w-full text-left px-4 py-2.5 text-sm text-[#0f172a] hover:bg-slate-50 flex items-center gap-2.5 transition-colors">
+                        <svg class="w-4 h-4 text-[#7c3aed]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                        Add Time
+                    </button>
+                    <button id="menuToggle24h" type="button"
+                        class="w-full text-left px-4 py-2.5 text-sm text-[#0f172a] hover:bg-slate-50 flex items-center justify-between transition-colors">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            24-Hour Format
+                        </span>
+                        <span id="toggle24hBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">OFF</span>
+                    </button>
+                    <div class="my-1 border-t border-slate-100"></div>
+                    <button id="menuExportJson" type="button"
+                        class="w-full text-left px-4 py-2.5 text-sm text-[#0f172a] hover:bg-slate-50 flex items-center gap-2.5 transition-colors">
+                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                        Export JSON
+                    </button>
+                    <button id="menuImportJson" type="button"
+                        class="w-full text-left px-4 py-2.5 text-sm text-[#0f172a] hover:bg-slate-50 flex items-center gap-2.5 transition-colors">
+                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        Import JSON
+                    </button>
+                    <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+                </div>
+            </div>
+
+            <!-- Clock Rows Container -->
+            <div id="clockList" class="px-4 sm:px-6 pt-8 pb-3 divide-y divide-[#e5e7eb]">
+                <!-- Dynamically rendered clock rows -->
+            </div>
+
+            <!-- Quick Bottom Action Row -->
+            <div class="px-4 sm:px-6 py-3.5 bg-slate-50/70 border-t border-[#e5e7eb] rounded-b-[24px] flex items-center justify-between gap-2">
+                <button id="quickAddBtn" type="button"
+                    class="inline-flex items-center gap-1.5 text-sm font-medium text-[#7c3aed] hover:text-[#6d28d9] px-3 py-1.5 rounded-xl hover:bg-violet-50 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    Add Time
+                </button>
+                <button id="quickExportBtn" type="button"
+                    class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-xl hover:bg-slate-200/60 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    Export JSON
+                </button>
+            </div>
+        </div>
+
+        <!-- Subtle Helper Text -->
+        <p class="mt-4 text-xs text-slate-400 text-center px-4">
+            Click any city name to edit/delete. Drag rows up or down to reorder.
+        </p>
+    </main>
+
+    <!-- Add / Edit Clock Modal -->
+    <div id="clockModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px]">
+        <div class="w-full max-w-[400px] bg-white rounded-[24px] shadow-2xl border border-[#e5e7eb] overflow-hidden animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 id="modalTitle" class="text-base font-semibold text-[#0f172a]">Add Clock</h2>
+                <button id="closeModalBtn" type="button"
+                    class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Search Timezone / State -->
+                <div>
+                    <label for="tzSearch" class="block text-xs font-medium text-slate-500 mb-1.5">Search City or Timezone</label>
+                    <input id="tzSearch" type="text" placeholder="e.g. London, New York, Tokyo..."
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#7c3aed] focus:ring-2 focus:ring-violet-100 transition-all">
+                </div>
+
+                <!-- Scrollable Timezone List -->
+                <div id="tzList" class="tz-scroll max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Optional Custom Label -->
+                <div>
+                    <label for="customLabelInput" class="block text-xs font-medium text-slate-500 mb-1.5">Display Name (optional)</label>
+                    <input id="customLabelInput" type="text" placeholder="Uses city name by default"
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-[#7c3aed] focus:ring-2 focus:ring-violet-100 transition-all">
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button id="cancelModalBtn" type="button"
+                    class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200/70 rounded-xl transition-colors">
+                    Cancel
+                </button>
+                <button id="saveModalBtn" type="button"
+                    class="px-5 py-2 text-sm font-medium text-white bg-[#7c3aed] hover:bg-[#6d28d9] rounded-xl shadow-sm transition-colors">
+                    Save Clock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#0f172a] text-white text-sm font-medium shadow-lg flex items-center gap-2 animate-fade-in">
+        <svg id="toastIcon" class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+        <span id="toastMessage">Saved</span>
+    </div>
+
+    <script>
+        (function () {
+            const STORAGE_KEY = 'world_clock_app_state_v2';
+
+            // Build list of all available IANA timezones
+            const ALL_TIMEZONES = (() => {
+                try {
+                    if (typeof Intl.supportedValuesOf === 'function') {
+                        return Intl.supportedValuesOf('timeZone');
+                    }
+                } catch (e) { /* fallback below */ }
+                return [
+                    'Asia/Jerusalem', 'Asia/Tokyo', 'Australia/Sydney', 'America/New_York',
+                    'America/Los_Angeles', 'America/Chicago', 'America/Denver', 'Europe/London',
+                    'Europe/Paris', 'Europe/Berlin', 'Europe/Rome', 'Europe/Madrid',
+                    'Asia/Dubai', 'Asia/Singapore', 'Asia/Hong_Kong', 'Asia/Seoul',
+                    'Asia/Kolkata', 'Pacific/Auckland', 'America/Toronto', 'America/Sao_Paulo'
+                ];
+            })();
+
+            // Helper: Format city label from IANA timezone string
+            function tzToLabel(tz) {
+                if (!tz) return 'Local';
+                const parts = tz.split('/');
+                return parts[parts.length - 1].replace(/_/g, ' ');
+            }
+
+            // Detect user's local timezone
+            const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+            // Default initial clocks (first is local time, plus Israel and major cities)
+            const DEFAULT_CLOCKS = [
+                { id: 'local-' + Date.now(), label: tzToLabel(LOCAL_TZ), timeZone: LOCAL_TZ, isLocal: true },
+                { id: 'israel-1', label: 'Israel', timeZone: 'Asia/Jerusalem', isLocal: false },
+                { id: 'tokyo-1', label: 'Tokyo', timeZone: 'Asia/Tokyo', isLocal: false },
+                { id: 'sydney-1', label: 'Sydney', timeZone: 'Australia/Sydney', isLocal: false },
+                { id: 'ny-1', label: 'New York', timeZone: 'America/New_York', isLocal: false }
+            ];
+
+            // Application State
+            let clocks = [];
+            let is24Hour = false;
+            let activeClockId = null; // Which row is currently showing the Edit/Delete purple buttons
+            let editingClockId = null;
+            let selectedModalTz = null;
+            let toastTimer = null;
+            let draggedClockId = null;
+
+            // DOM Elements
+            const clockListEl = document.getElementById('clockList');
+            const menuBtn = document.getElementById('menuBtn');
+            const dropdownMenu = document.getElementById('dropdownMenu');
+            const toggle24hBadge = document.getElementById('toggle24hBadge');
+            const clockModal = document.getElementById('clockModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const tzSearch = document.getElementById('tzSearch');
+            const tzList = document.getElementById('tzList');
+            const customLabelInput = document.getElementById('customLabelInput');
+            const importFileInput = document.getElementById('importFileInput');
+            const toastEl = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            // --- Persistence (localStorage) ---
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed.clocks) && parsed.clocks.length > 0) {
+                            clocks = parsed.clocks;
+                            // Ensure Israel is present in the saved list
+                            if (!clocks.some(c => c.label.toLowerCase() === 'israel' || c.timeZone === 'Asia/Jerusalem')) {
+                                clocks.splice(1, 0, {
+                                    id: 'israel-' + Date.now(),
+                                    label: 'Israel',
+                                    timeZone: 'Asia/Jerusalem',
+                                    isLocal: false
+                                });
+                            }
+                        } else {
+                            clocks = [...DEFAULT_CLOCKS];
+                        }
+                        is24Hour = Boolean(parsed.is24Hour);
+                    } else {
+                        clocks = [...DEFAULT_CLOCKS];
+                    }
+                } catch (e) {
+                    clocks = [...DEFAULT_CLOCKS];
+                }
+                update24hBadge();
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ clocks, is24Hour }));
+                } catch (e) {
+                    showToast('Could not save to local storage', true);
+                }
+            }
+
+            function update24hBadge() {
+                if (is24Hour) {
+                    toggle24hBadge.textContent = 'ON';
+                    toggle24hBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-violet-100 text-[#7c3aed]';
+                } else {
+                    toggle24hBadge.textContent = 'OFF';
+                    toggle24hBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+                }
+            }
+
+            // --- Time Formatting ---
+            function formatTime(timeZone, date = new Date()) {
+                try {
+                    return new Intl.DateTimeFormat('en-US', {
+                        timeZone,
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: !is24Hour
+                    }).format(date);
+                } catch (e) {
+                    return '--:--';
+                }
+            }
+
+            function getTimezoneBadge(timeZone, date = new Date()) {
+                try {
+                    const parts = new Intl.DateTimeFormat('en-US', {
+                        timeZone,
+                        timeZoneName: 'short'
+                    }).formatToParts(date);
+                    const tzPart = parts.find(p => p.type === 'timeZoneName');
+                    return tzPart ? tzPart.value : timeZone;
+                } catch (e) {
+                    return timeZone;
+                }
+            }
+
+            // --- Toast Notification ---
+            function showToast(msg, isError = false) {
+                toastMessage.textContent = msg;
+                if (isError) {
+                    toastIcon.setAttribute('class', 'w-4 h-4 text-red-400');
+                    toastIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />';
+                } else {
+                    toastIcon.setAttribute('class', 'w-4 h-4 text-emerald-400');
+                    toastIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />';
+                }
+                toastEl.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.add('hidden');
+                }, 2600);
+            }
+
+            // --- Rendering ---
+            function renderClocks() {
+                const now = new Date();
+                clockListEl.innerHTML = '';
+
+                clocks.forEach((clock, index) => {
+                    const isActive = activeClockId === clock.id;
+
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between py-4 sm:py-[18px] gap-2 sm:gap-3 transition-all duration-150';
+                    row.dataset.id = clock.id;
+                    row.draggable = true;
+
+                    // Drag-and-Drop Reordering Handlers
+                    row.addEventListener('dragstart', (e) => {
+                        draggedClockId = clock.id;
+                        row.classList.add('clock-row-dragging');
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', clock.id);
+                    });
+
+                    row.addEventListener('dragend', () => {
+                        draggedClockId = null;
+                        row.classList.remove('clock-row-dragging');
+                        document.querySelectorAll('#clockList > div').forEach(el => {
+                            el.classList.remove('clock-row-drag-over-top', 'clock-row-drag-over-bottom');
+                        });
+                    });
+
+                    row.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        if (!draggedClockId || draggedClockId === clock.id) return;
+                        e.dataTransfer.dropEffect = 'move';
+                        const rect = row.getBoundingClientRect();
+                        const midY = rect.top + rect.height / 2;
+                        row.classList.remove('clock-row-drag-over-top', 'clock-row-drag-over-bottom');
+                        if (e.clientY < midY) {
+                            row.classList.add('clock-row-drag-over-top');
+                        } else {
+                            row.classList.add('clock-row-drag-over-bottom');
+                        }
+                    });
+
+                    row.addEventListener('dragleave', () => {
+                        row.classList.remove('clock-row-drag-over-top', 'clock-row-drag-over-bottom');
+                    });
+
+                    row.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        row.classList.remove('clock-row-drag-over-top', 'clock-row-drag-over-bottom');
+                        if (!draggedClockId || draggedClockId === clock.id) return;
+
+                        const fromIndex = clocks.findIndex(c => c.id === draggedClockId);
+                        const toIndex = clocks.findIndex(c => c.id === clock.id);
+                        if (fromIndex === -1 || toIndex === -1) return;
+
+                        const rect = row.getBoundingClientRect();
+                        const dropAfter = e.clientY >= rect.top + rect.height / 2;
+                        const [movedItem] = clocks.splice(fromIndex, 1);
+
+                        let insertIndex = toIndex;
+                        if (fromIndex < toIndex) {
+                            insertIndex = dropAfter ? toIndex : toIndex - 1;
+                        } else {
+                            insertIndex = dropAfter ? toIndex + 1 : toIndex;
+                        }
+                        clocks.splice(insertIndex, 0, movedItem);
+
+                        saveState();
+                        renderClocks();
+                        showToast('Clock order updated');
+                    });
+
+                    // Subtle Drag Handle
+                    const dragHandle = document.createElement('div');
+                    dragHandle.className = 'cursor-grab active:cursor-grabbing text-slate-300 hover:text-[#7c3aed] flex-shrink-0 -ml-1 p-1 transition-colors';
+                    dragHandle.title = 'Drag to reorder';
+                    dragHandle.innerHTML = `
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <circle cx="9" cy="6" r="1.5"></circle>
+                            <circle cx="15" cy="6" r="1.5"></circle>
+                            <circle cx="9" cy="12" r="1.5"></circle>
+                            <circle cx="15" cy="12" r="1.5"></circle>
+                            <circle cx="9" cy="18" r="1.5"></circle>
+                            <circle cx="15" cy="18" r="1.5"></circle>
+                        </svg>
+                    `;
+
+                    // Left Section: Clickable city/state text
+                    const textWrap = document.createElement('div');
+                    textWrap.className = 'min-w-0 flex-1 cursor-pointer select-none group rounded-lg py-0.5 pl-1 pr-2 hover:bg-slate-50 transition-colors';
+                    textWrap.title = isActive ? 'Click to show time' : 'Click to edit or delete';
+                    textWrap.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        activeClockId = isActive ? null : clock.id;
+                        renderClocks();
+                    });
+
+                    const cityEl = document.createElement('div');
+                    cityEl.className = `text-[16px] sm:text-[18px] font-medium leading-tight truncate transition-colors ${
+                        isActive ? 'text-[#7c3aed]' : 'text-[#0f172a] group-hover:text-[#7c3aed]'
+                    }`;
+                    cityEl.textContent = clock.label;
+
+                    const offsetEl = document.createElement('div');
+                    offsetEl.className = 'text-[13px] sm:text-[14px] text-[#64748b] mt-1 leading-tight';
+                    offsetEl.dataset.tz = clock.timeZone;
+                    offsetEl.textContent = getTimezoneBadge(clock.timeZone, now);
+
+                    textWrap.appendChild(cityEl);
+                    textWrap.appendChild(offsetEl);
+
+                    // Right Section: Either live time OR purple Edit & Delete circular buttons
+                    const right = document.createElement('div');
+                    right.className = 'flex items-center gap-2 sm:gap-2.5 flex-shrink-0';
+
+                    if (isActive) {
+                        // Circular Purple-Outlined Edit Button
+                        const editBtn = document.createElement('button');
+                        editBtn.type = 'button';
+                        editBtn.title = `Edit ${clock.label}`;
+                        editBtn.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-full border-[1.5px] border-[#7c3aed] bg-white text-[#0f172a] hover:bg-violet-50 flex items-center justify-center transition-all active:scale-95';
+                        editBtn.innerHTML = `
+                            <svg class="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+                            </svg>
+                        `;
+                        editBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            activeClockId = null;
+                            openEditModal(clock);
+                        });
+
+                        // Circular Purple-Outlined Delete Button
+                        const deleteBtn = document.createElement('button');
+                        deleteBtn.type = 'button';
+                        deleteBtn.title = `Delete ${clock.label}`;
+                        deleteBtn.className = 'w-9 h-9 sm:w-10 sm:h-10 rounded-full border-[1.5px] border-[#7c3aed] bg-white text-[#0f172a] hover:bg-red-50 hover:border-red-400 hover:text-red-600 flex items-center justify-center transition-all active:scale-95';
+                        deleteBtn.innerHTML = `
+                            <svg class="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
+                        `;
+                        deleteBtn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            if (clocks.length <= 1) {
+                                showToast('At least one clock is required', true);
+                                return;
+                            }
+                            clocks = clocks.filter(c => c.id !== clock.id);
+                            activeClockId = null;
+                            saveState();
+                            renderClocks();
+                            showToast(`Deleted ${clock.label}`);
+                        });
+
+                        right.appendChild(editBtn);
+                        right.appendChild(deleteBtn);
+                    } else {
+                        const timeEl = document.createElement('div');
+                        timeEl.className = 'text-[22px] sm:text-[28px] font-bold text-[#0f172a] tabular-nums tracking-tight leading-none';
+                        timeEl.dataset.timeTz = clock.timeZone;
+                        timeEl.textContent = formatTime(clock.timeZone, now);
+                        right.appendChild(timeEl);
+                    }
+                    row.appendChild(dragHandle);
+                    row.appendChild(textWrap);
+                    row.appendChild(right);
+                    clockListEl.appendChild(row);
+                });
+            }
+
+            // Update live times every second without resetting active buttons
+            function tick() {
+                const now = new Date();
+                document.querySelectorAll('[data-time-tz]').forEach(el => {
+                    el.textContent = formatTime(el.dataset.timeTz, now);
+                });
+                document.querySelectorAll('[data-tz]').forEach(el => {
+                    el.textContent = getTimezoneBadge(el.dataset.tz, now);
+                });
+            }
+
+            // --- Modal Logic (Add / Edit) ---
+            function renderTzOptions(filter = '') {
+                const q = filter.trim().toLowerCase();
+                const now = new Date();
+                const matches = ALL_TIMEZONES.filter(tz =>
+                    tz.toLowerCase().includes(q) ||
+                    tzToLabel(tz).toLowerCase().includes(q) ||
+                    (tz === 'Asia/Jerusalem' && 'israel'.includes(q))
+                ).slice(0, 60);
+
+                tzList.innerHTML = '';
+                if (matches.length === 0) {
+                    tzList.innerHTML = '<div class="px-4 py-6 text-center text-sm text-slate-400">No matching timezones found</div>';
+                    return;
+                }
+
+                matches.forEach(tz => {
+                    const isSelected = selectedModalTz === tz;
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = `w-full px-3.5 py-2.5 text-left flex items-center justify-between text-sm transition-colors ${
+                        isSelected ? 'bg-violet-50 text-[#7c3aed] font-medium' : 'hover:bg-slate-50 text-[#0f172a]'
+                    }`;
+                    item.innerHTML = `
+                        <span class="truncate pr-2">${tzToLabel(tz)} <span class="text-xs text-slate-400 font-normal">(${tz})</span></span>
+                        <span class="text-xs font-medium tabular-nums flex-shrink-0 text-slate-500">${formatTime(tz, now)}</span>
+                    `;
+                    item.addEventListener('click', () => {
+                        const prevLabel = selectedModalTz ? tzToLabel(selectedModalTz) : '';
+                        selectedModalTz = tz;
+                        const newLabel = tzToLabel(tz);
+                        if (!customLabelInput.value.trim() || customLabelInput.value.trim() === prevLabel) {
+                            customLabelInput.value = newLabel;
+                        }
+                        customLabelInput.placeholder = newLabel;
+                        renderTzOptions(tzSearch.value);
+                    });
+                    item.addEventListener('dblclick', () => {
+                        selectedModalTz = tz;
+                        customLabelInput.value = tzToLabel(tz);
+                        handleSaveModal();
+                    });
+                    tzList.appendChild(item);
+                });
+            }
+
+            function openAddModal() {
+                editingClockId = null;
+                selectedModalTz = null;
+                modalTitle.textContent = 'Add Clock';
+                tzSearch.value = '';
+                customLabelInput.value = '';
+                customLabelInput.placeholder = 'Uses city name by default';
+                renderTzOptions('');
+                clockModal.classList.remove('hidden');
+                tzSearch.focus();
+            }
+
+            function openEditModal(clock) {
+                editingClockId = clock.id;
+                selectedModalTz = clock.timeZone;
+                modalTitle.textContent = `Edit ${clock.label}`;
+                tzSearch.value = '';
+                customLabelInput.value = clock.label;
+                renderTzOptions('');
+                clockModal.classList.remove('hidden');
+                customLabelInput.focus();
+            }
+
+            function closeModal() {
+                clockModal.classList.add('hidden');
+            }
+
+            function handleSaveModal() {
+                if (!selectedModalTz) {
+                    showToast('Please select a city/timezone', true);
+                    return;
+                }
+                const label = customLabelInput.value.trim() || tzToLabel(selectedModalTz);
+
+                if (editingClockId) {
+                    clocks = clocks.map(c =>
+                        c.id === editingClockId
+                            ? { ...c, label, timeZone: selectedModalTz }
+                            : c
+                    );
+                    showToast(`Updated ${label}`);
+                } else {
+                    clocks.push({
+                        id: 'clk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                        label,
+                        timeZone: selectedModalTz,
+                        isLocal: false
+                    });
+                    showToast(`Added ${label}`);
+                }
+                saveState();
+                renderClocks();
+                closeModal();
+            }
+
+            // --- Export / Import JSON ---
+            function exportClocksAsJson() {
+                const payload = {
+                    exportedAt: new Date().toISOString(),
+                    is24Hour,
+                    clocks
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `world-clocks-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Exported clocks as JSON');
+            }
+
+            function handleImportFile(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = JSON.parse(e.target.result);
+                        const imported = Array.isArray(data) ? data : data.clocks;
+                        if (!Array.isArray(imported) || imported.length === 0) {
+                            throw new Error('Invalid format');
+                        }
+                        clocks = imported.map((c, idx) => ({
+                            id: c.id || `imp-${Date.now()}-${idx}`,
+                            label: c.label || tzToLabel(c.timeZone),
+                            timeZone: c.timeZone || LOCAL_TZ,
+                            isLocal: Boolean(c.isLocal)
+                        }));
+                        if (typeof data.is24Hour === 'boolean') {
+                            is24Hour = data.is24Hour;
+                            update24hBadge();
+                        }
+                        activeClockId = null;
+                        saveState();
+                        renderClocks();
+                        showToast(`Imported ${clocks.length} clocks`);
+                    } catch (err) {
+                        showToast('Invalid JSON file', true);
+                    }
+                };
+                reader.readAsText(file);
+                importFileInput.value = '';
+            }
+
+            // --- Event Listeners ---
+            menuBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdownMenu.classList.toggle('hidden');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!dropdownMenu.contains(e.target) && !menuBtn.contains(e.target)) {
+                    dropdownMenu.classList.add('hidden');
+                }
+                if (activeClockId !== null && !clockListEl.contains(e.target)) {
+                    activeClockId = null;
+                    renderClocks();
+                }
+            });
+
+            document.getElementById('menuAddTime').addEventListener('click', () => {
+                dropdownMenu.classList.add('hidden');
+                openAddModal();
+            });
+
+            document.getElementById('quickAddBtn').addEventListener('click', openAddModal);
+
+            document.getElementById('menuToggle24h').addEventListener('click', () => {
+                is24Hour = !is24Hour;
+                update24hBadge();
+                saveState();
+                tick();
+                dropdownMenu.classList.add('hidden');
+            });
+
+            document.getElementById('menuExportJson').addEventListener('click', () => {
+                dropdownMenu.classList.add('hidden');
+                exportClocksAsJson();
+            });
+
+            document.getElementById('quickExportBtn').addEventListener('click', exportClocksAsJson);
+
+            document.getElementById('menuImportJson').addEventListener('click', () => {
+                dropdownMenu.classList.add('hidden');
+                importFileInput.click();
+            });
+
+            importFileInput.addEventListener('change', handleImportFile);
+
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+            document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+            document.getElementById('saveModalBtn').addEventListener('click', handleSaveModal);
+            tzSearch.addEventListener('input', (e) => renderTzOptions(e.target.value));
+
+            clockModal.addEventListener('click', (e) => {
+                if (e.target === clockModal) closeModal();
+            });
+
+            // Initialize App
+            loadState();
+            renderClocks();
+            setInterval(tick, 1000);
+        })();
+    </script>
+</body>
+</html>
