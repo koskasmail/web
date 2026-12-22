@@ -16,6 +16,10 @@
 #### Css window size (mobile/tablet/laptop/desktop)
 * [cssSizesMobileToDesktop](https://koskasmail.github.io/web/web/pages/browser/cssSizesMobileToDesktop/)
 
+
+# world clock
+* [world_clock](https://koskasmail.github.io/web/web/pages/digital_clock/world-clock/01) 
+
 -----
 
 # digital clock
