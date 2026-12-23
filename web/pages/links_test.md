@@ -90,6 +90,12 @@
 
 -----
 
+### friends
+* [daysTimeLeftInCurrentMonth](https://koskasmail.github.io/web/web/pages/zzz_test/00/daysTimeLeftInCurrentMonth.html)
+* [shay](https://koskasmail.github.io/web/web/pages/zzz_test/00/shay.html)
+
+-----
+
 <p align="right">(<a href="#topage">back to top</a>)</p>
 <br/>
 <br/>
